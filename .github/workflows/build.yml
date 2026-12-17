@@ -1,0 +1,34 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fix layout
+        run: |
+          shopt -s nullglob
+          mkdir -p app/src/main/java/com/example/phonebreak gradle/wrapper
+          for f in *.kt; do mv "$f" app/src/main/java/com/example/phonebreak/; done
+          [ -f AndroidManifest.xml ] && mv AndroidManifest.xml app/src/main/
+          [ -f gradle-wrapper.properties ] && mv gradle-wrapper.properties gradle/wrapper/
+          for f in build.gradle*.kts; do
+            if grep -q "namespace" "$f"; then mv "$f" app/build.gradle.kts; else mv "$f" root.tmp; fi
+          done
+          [ -f root.tmp ] && mv root.tmp build.gradle.kts
+          true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneBreak-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          
